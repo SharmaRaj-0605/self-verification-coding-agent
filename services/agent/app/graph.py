@@ -30,7 +30,7 @@ def test_hashes(root: Path) -> dict:
 
 
 def verify(root: Path, full: bool = False, before_hashes: dict | None = None) -> dict:
-    try: return _post(os.getenv("VERIFICATION_URL", "http://verification:8000") + "/verify", {"root": str(root), "full": full, "docker": True, "before_hashes": before_hashes})
+    try: return _post(os.getenv("VERIFICATION_URL", "http://verification:8000") + "/verify", {"root": str(root), "full": full, "docker": os.getenv("VERIFY_DOCKER", "true").lower() == "true", "before_hashes": before_hashes})
     except Exception:
         result = subprocess.run(["python", "-m", "pytest", "-q"], cwd=root, capture_output=True, text=True, timeout=120)
         return {"passed": result.returncode == 0, "checks": [{"command": ["pytest"], "status": "passed" if result.returncode == 0 else "failed", "output": result.stdout + result.stderr}], "changed_tests": [], "secret_found": False}
