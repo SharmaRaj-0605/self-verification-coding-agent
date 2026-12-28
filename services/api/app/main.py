@@ -1,7 +1,7 @@
-import asyncio, io, json, os, shutil, subprocess, urllib.request, zipfile
+import asyncio, base64, io, json, os, secrets, shutil, subprocess, urllib.request, zipfile
 from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from veriforge_shared.config import settings
@@ -11,6 +11,18 @@ from veriforge_shared.store import Store
 
 app = FastAPI(title="Veriforge API", version="1.0.0")
 store = Store()
+
+
+@app.middleware("http")
+async def basic_auth(request, call_next):
+    user, password = os.getenv("VERIFORGE_USERNAME"), os.getenv("VERIFORGE_PASSWORD")
+    if user and password and request.url.path != "/api/health":
+        supplied = request.headers.get("authorization", "").removeprefix("Basic ")
+        try: given_user, given_password = base64.b64decode(supplied).decode().split(":", 1)
+        except Exception: given_user = given_password = ""
+        if not (secrets.compare_digest(given_user, user) and secrets.compare_digest(given_password, password)):
+            return JSONResponse({"detail": "Login required"}, 401, {"WWW-Authenticate": 'Basic realm="Veriforge"'})
+    return await call_next(request)
 FRONTEND = Path(os.getenv("FRONTEND_DIR", "/app/frontend"))
 
 
