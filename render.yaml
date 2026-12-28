@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: veriforge
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: veriforge-data
+      mountPath: /data/veriforge
+      sizeGB: 1
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: VERIFORGE_USERNAME
+        value: raj
+      - key: VERIFORGE_PASSWORD
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: LLM_CHEAP_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_STRONG_MODEL
+        value: gemini-3.8-flash
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai

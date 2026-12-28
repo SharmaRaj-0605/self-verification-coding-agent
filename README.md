@@ -6,16 +6,17 @@
 
 Veriforge is a self-verifying, multi-file Python coding agent. It explores a project, recalls relevant memory, creates an adaptive plan, reproduces the issue, generates a minimal patch, verifies the patch, repairs failures, and asks for smart approval before applying risky changes.
 
+![Veriforge UI reference](docs/ui-reference.webp)
 
 ## Features
 
 - ZIP upload, GitHub URL and local-project ingestion
 - Chat prompt with slash-command-ready workflow: `/fix`, `/explain`, `/test`, `/verify`, `/memory`, `/benchmark`, `/diff`, `/undo`, `/settings`
-- Hybrid code retrieval: ripgrep exact search, Python symbol extraction and semantic embeddings
+- Hybrid code retrieval: ripgrep exact search, Python symbol extraction and deterministic hashed-token semantic fallback
 - Cheap + strong free-tier Gemini model routing with request tracking
 - Mock mode when no Gemini key is configured
 - LangGraph-ready agent orchestration and Celery background worker
-- Full memory: working, session, project, codebase, episodic and preference memory
+- Project, episodic and preference memory with keyword recall and secret rejection
 - NeMo Guardrails configuration plus deterministic Python safety checks
 - Docker sandbox verification with no network by default
 - pytest, Ruff, mypy, Bandit, Semgrep, coverage, secret scanning and test-integrity checks
@@ -24,7 +25,7 @@ Veriforge is a self-verifying, multi-file Python coding agent. It explores a pro
 - Download patch, download updated project ZIP and generate verification reports
 - SWE-bench Lite evaluation: 10-task smoke sample, fixed 25-task sample, metrics and core ablations
 - Light premium animated UI with Monaco diff editor
-- JWT authentication, PostgreSQL/pgvector schemas, Redis events and GitHub Actions CI
+- JWT login endpoints, PostgreSQL/pgvector schemas, Redis/Celery infrastructure and GitHub Actions CI
 
 ## Architecture
 
@@ -74,6 +75,7 @@ Browser (HTML/CSS/JavaScript + Monaco)
 ├── examples/demo_project/    # Small Python demo
 ├── tests/                    # Dependency-light unit tests
 ├── docker-compose.yml
+├── SPEC.md
 └── README.md
 ```
 
@@ -191,3 +193,28 @@ The evaluation service provides:
 - failure classes
 - ablations: no repair loop, no hybrid retrieval, no memory
 
+Before publishing results, replace placeholder sample IDs with the exact fixed SWE-bench Lite task IDs used in the study. The agent must never see the gold patch or hidden test patch. Report subset results honestly; do not present them as a full SWE-bench Lite score.
+
+## Development notes
+
+- Code is intentionally concise: standard library first, dependencies only where they remove real complexity.
+- Python is supported deeply first; JavaScript/TypeScript support is a later phase.
+- GitHub pull-request creation requires GitHub OAuth/token integration and is intentionally not faked.
+- Mutation testing, cloud deployment and local-model comparison are later phases.
+- The JSON store supports local/demo mode; PostgreSQL/pgvector schemas are included, but full database-backed persistence is not yet wired into every service.
+- Celery infrastructure is included; the current UI task path runs through the agent service synchronously.
+- API routes are intended for local/trusted use; production deployment still needs enforced authentication, HTTPS and rate limiting.
+
+## Roadmap
+
+1. Replace placeholder benchmark IDs with the final fixed SWE-bench Lite sample.
+2. Add GitHub OAuth and pull-request creation.
+3. Add Gemini embedding calls within free-tier limits.
+4. Add mutation testing and generated edge-case tests.
+5. Add JavaScript/TypeScript language support.
+6. Compare free Gemini models with a local RTX 3050 model.
+7. Deploy the microservices to cloud infrastructure.
+
+## Licence
+
+No licence has been added yet. All rights reserved unless a licence file is added.
