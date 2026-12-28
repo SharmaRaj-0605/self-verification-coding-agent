@@ -1,4 +1,3 @@
-
 import asyncio
 import base64
 import io
@@ -23,6 +22,55 @@ from veriforge_shared.store import Store
 
 app = FastAPI(title="Veriforge API", version="1.0.0")
 store = Store()
+
+
+FRONTEND = Path(os.getenv("FRONTEND_DIR", "/app/frontend"))
+
+
+@app.middleware("http")
+async def basic_auth(request, call_next):
+    user, password = os.getenv("VERIFORGE_USERNAME"), os.getenv("VERIFORGE_PASSWORD")
+    if user and password and request.url.path != "/api/health":
+        supplied = request.headers.get("authorization", "").removeprefix("Basic ")
+        try:
+            given_user, given_password = base64.b64decode(supplied).decode().split(":", 1)
+        except Exception:
+            given_user = given_password = ""
+        if not (secrets.compare_digest(given_user.encode(), user.encode())
+                and secrets.compare_digest(given_password.encode(), password.encode())):
+            return JSONResponse({"detail": "Login required"}, 401, {"WWW-Authenticate": 'Basic realm="Veriforge"'})
+    return await call_next(request)
+
+
+class ProjectRequest(BaseModel):
+    name: str
+    source: str
+    location: str
+
+
+class TaskRequest(BaseModel):
+    project_id: str
+    prompt: str
+
+
+class MemoryRequest(BaseModel):
+    project_id: str
+    text: str
+    kind: str = "preference"
+    pinned: bool = False
+
+
+def project_dir(project_id: str) -> Path:
+    path = settings.workspace / "projects" / project_id
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def service_post(url: str, payload: dict | None = None):
+    req = urllib.request.Request(url, data=json.dumps(payload or {}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=300) as response:
+        return json.load(response)
 
 
 @app.get("/api/health")
@@ -288,5 +336,3 @@ if FRONTEND.exists():
         StaticFiles(directory=FRONTEND, html=True),
         name="frontend"
     )
-
-
