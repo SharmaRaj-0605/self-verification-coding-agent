@@ -13,35 +13,6 @@ app = FastAPI(title="Veriforge API", version="1.0.0")
 store = Store()
 
 
-@app.middleware("http")
-async def basic_auth(request, call_next):
-    user, password = os.getenv("VERIFORGE_USERNAME"), os.getenv("VERIFORGE_PASSWORD")
-    if user and password and request.url.path != "/api/health":
-        supplied = request.headers.get("authorization", "").removeprefix("Basic ")
-        try: given_user, given_password = base64.b64decode(supplied).decode().split(":", 1)
-        except Exception: given_user = given_password = ""
-        if not (secrets.compare_digest(given_user, user) and secrets.compare_digest(given_password, password)):
-            return JSONResponse({"detail": "Login required"}, 401, {"WWW-Authenticate": 'Basic realm="Veriforge"'})
-    return await call_next(request)
-FRONTEND = Path(os.getenv("FRONTEND_DIR", "/app/frontend"))
-
-
-class Login(BaseModel): username: str; password: str
-class ProjectRequest(BaseModel): name: str; source: str; location: str
-class TaskRequest(BaseModel): project_id: str; prompt: str
-class MemoryRequest(BaseModel): project_id: str; text: str; kind: str = "preference"; pinned: bool = False
-
-
-def project_dir(project_id: str) -> Path:
-    path = settings.workspace / "projects" / project_id
-    path.mkdir(parents=True, exist_ok=True); return path
-
-
-def service_post(url: str, payload: dict | None = None):
-    req = urllib.request.Request(url, data=json.dumps(payload or {}).encode(), headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=300) as response: return json.load(response)
-
-
 @app.get("/api/health")
 def health(): return {"status": "ok", "service": "api", "mock_mode": not bool(settings.llm_api_key)}
 
@@ -191,3 +162,4 @@ def delete_memory(memory_id: str):
 
 if FRONTEND.exists():
     app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
+
