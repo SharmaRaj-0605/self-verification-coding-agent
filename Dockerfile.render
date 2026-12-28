@@ -1,6 +1,10 @@
 FROM python:3.12-slim
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends git ripgrep && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    ripgrep \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
 COPY services /tmp/services
 RUN cat /tmp/services/*/requirements.txt | sort -u > /tmp/all.txt && pip install --no-cache-dir -r /tmp/all.txt
 COPY shared /app/shared
