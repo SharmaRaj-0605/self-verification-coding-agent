@@ -6,7 +6,6 @@
 
 Veriforge is a self-verifying, multi-file Python coding agent. It explores a project, recalls relevant memory, creates an adaptive plan, reproduces the issue, generates a minimal patch, verifies the patch, repairs failures, and asks for smart approval before applying risky changes.
 
-![Selected light premium UI](docs/ui-reference.webp)
 
 ## Features
 
@@ -75,7 +74,6 @@ Browser (HTML/CSS/JavaScript + Monaco)
 ├── examples/demo_project/    # Small Python demo
 ├── tests/                    # Dependency-light unit tests
 ├── docker-compose.yml
-├── SPEC.md
 └── README.md
 ```
 
@@ -193,26 +191,3 @@ The evaluation service provides:
 - failure classes
 - ablations: no repair loop, no hybrid retrieval, no memory
 
-Before publishing results, replace placeholder sample IDs with the exact fixed SWE-bench Lite task IDs used in the study. The agent must never see the gold patch or hidden test patch. Report subset results honestly; do not present them as a full SWE-bench Lite score.
-
-## Development notes
-
-- Code is intentionally concise: standard library first, dependencies only where they remove real complexity.
-- Python is supported deeply first; JavaScript/TypeScript support is a later phase.
-- GitHub pull-request creation requires GitHub OAuth/token integration and is intentionally not faked.
-- Mutation testing, cloud deployment and local-model comparison are later phases.
-- The JSON store supports local/demo mode; PostgreSQL/pgvector schemas are included for production persistence.
-
-## Roadmap
-
-1. Replace placeholder benchmark IDs with the final fixed SWE-bench Lite sample.
-2. Add GitHub OAuth and pull-request creation.
-3. Add Gemini embedding calls within free-tier limits.
-4. Add mutation testing and generated edge-case tests.
-5. Add JavaScript/TypeScript language support.
-6. Compare free Gemini models with a local RTX 3050 model.
-7. Deploy the microservices to cloud infrastructure.
-
-## Licence
-
-Add a licence before public release.
