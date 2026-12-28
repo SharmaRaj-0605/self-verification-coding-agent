@@ -1,0 +1,6 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+celery[redis]==5.4.0
+langgraph==0.2.62
+langsmith==0.2.11
+nemoguardrails==0.11.0

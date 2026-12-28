@@ -1,0 +1,18 @@
+rules:
+  - id: veriforge-dangerous-eval
+    languages: [python]
+    severity: ERROR
+    message: Avoid eval/exec on untrusted input.
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: exec(...)
+  - id: veriforge-shell-command
+    languages: [python]
+    severity: ERROR
+    message: Avoid shell command execution.
+    patterns:
+      - pattern-either:
+          - pattern: os.system(...)
+          - pattern: subprocess.run(..., shell=True, ...)
+          - pattern: subprocess.Popen(..., shell=True, ...)

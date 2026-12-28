@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment: {POSTGRES_DB: veriforge, POSTGRES_USER: veriforge, POSTGRES_PASSWORD: veriforge}
+    volumes: [postgres-data:/var/lib/postgresql/data, ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql]
+    ports: ["5432:5432"]
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  api:
+    build: {context: ., dockerfile: services/api/Dockerfile}
+    env_file: [.env]
+    environment: {AGENT_URL: http://agent:8000}
+    volumes: [workspace-data:/data/veriforge]
+    ports: ["8000:8000"]
+    depends_on: [postgres, redis, agent]
+  agent:
+    build: {context: ., dockerfile: services/agent/Dockerfile}
+    env_file: [.env]
+    environment: {INDEXING_URL: http://indexing:8000, VERIFICATION_URL: http://verification:8000}
+    volumes: [workspace-data:/data/veriforge]
+    depends_on: [postgres, redis, indexing, verification]
+  worker:
+    build: {context: ., dockerfile: services/agent/Dockerfile}
+    env_file: [.env]
+    command: ["celery", "-A", "app.tasks", "worker", "--loglevel=info"]
+    volumes: [workspace-data:/data/veriforge]
+    depends_on: [redis, agent]
+  indexing:
+    build: {context: ., dockerfile: services/indexing/Dockerfile}
+    env_file: [.env]
+    volumes: [workspace-data:/data/veriforge]
+  verification:
+    build: {context: ., dockerfile: services/verification/Dockerfile}
+    image: veriforge-verification:latest
+    env_file: [.env]
+    environment: {SANDBOX_IMAGE: veriforge-verification:latest, WORKSPACE_VOLUME: veriforge-workspace}
+    volumes: [workspace-data:/data/veriforge, /var/run/docker.sock:/var/run/docker.sock]
+  evaluation:
+    build: {context: ., dockerfile: services/evaluation/Dockerfile}
+    env_file: [.env]
+    ports: ["8004:8000"]
+volumes: {postgres-data: {}, workspace-data: {name: veriforge-workspace}}
