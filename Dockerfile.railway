@@ -1,0 +1,13 @@
+FROM python:3.12-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends git ripgrep && rm -rf /var/lib/apt/lists/*
+COPY services /tmp/services
+RUN cat /tmp/services/*/requirements.txt | sort -u > /tmp/all.txt && pip install --no-cache-dir -r /tmp/all.txt
+COPY shared /app/shared
+COPY services /app/services
+COPY frontend /app/frontend
+COPY examples /app/examples
+COPY deploy/start-railway.sh /app/start-railway.sh
+RUN chmod +x /app/start-railway.sh && mkdir -p /data/veriforge
+ENV PYTHONPATH=/app/shared FRONTEND_DIR=/app/frontend VERIFORGE_WORKSPACE=/data/veriforge VERIFY_DOCKER=false AGENT_URL=http://127.0.0.1:8001 INDEXING_URL=http://127.0.0.1:8002 VERIFICATION_URL=http://127.0.0.1:8003 EVALUATION_URL=http://127.0.0.1:8004
+CMD ["/app/start-railway.sh"]

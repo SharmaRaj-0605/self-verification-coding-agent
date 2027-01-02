@@ -26,6 +26,7 @@ class Task:
     events: list[dict] = field(default_factory=list)
     patch: str = ""
     verification: dict = field(default_factory=dict)
+    risky: bool = False
     created_at: str = field(default_factory=now)
 
     def event(self, kind: str, message: str, **data) -> None:

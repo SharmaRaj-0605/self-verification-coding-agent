@@ -1,35 +1,41 @@
+x-db: &db
+  DATABASE_URL: postgresql://veriforge:veriforge@postgres:5432/veriforge
 services:
   postgres:
     image: pgvector/pgvector:pg16
     environment: {POSTGRES_DB: veriforge, POSTGRES_USER: veriforge, POSTGRES_PASSWORD: veriforge}
     volumes: [postgres-data:/var/lib/postgresql/data, ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql]
     ports: ["5432:5432"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U veriforge"], interval: 3s, timeout: 3s, retries: 20}
   redis:
     image: redis:7-alpine
     ports: ["6379:6379"]
   api:
     build: {context: ., dockerfile: services/api/Dockerfile}
     env_file: [.env]
-    environment: {AGENT_URL: http://agent:8000}
+    environment: {<<: *db, AGENT_URL: http://agent:8000, REDIS_URL: redis://redis:6379/0}
     volumes: [workspace-data:/data/veriforge]
     ports: ["8000:8000"]
-    depends_on: [postgres, redis, agent]
+    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_started}, agent: {condition: service_started}}
   agent:
     build: {context: ., dockerfile: services/agent/Dockerfile}
     env_file: [.env]
-    environment: {INDEXING_URL: http://indexing:8000, VERIFICATION_URL: http://verification:8000}
+    environment: {<<: *db, INDEXING_URL: http://indexing:8000, VERIFICATION_URL: http://verification:8000, EVALUATION_URL: http://evaluation:8000, REDIS_URL: redis://redis:6379/0}
     volumes: [workspace-data:/data/veriforge]
-    depends_on: [postgres, redis, indexing, verification]
+    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_started}, indexing: {condition: service_started}, verification: {condition: service_started}, evaluation: {condition: service_started}}
   worker:
     build: {context: ., dockerfile: services/agent/Dockerfile}
     env_file: [.env]
     command: ["celery", "-A", "app.tasks", "worker", "--loglevel=info"]
+    environment: {<<: *db, INDEXING_URL: http://indexing:8000, VERIFICATION_URL: http://verification:8000, EVALUATION_URL: http://evaluation:8000, REDIS_URL: redis://redis:6379/0}
     volumes: [workspace-data:/data/veriforge]
-    depends_on: [redis, agent]
+    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_started}, indexing: {condition: service_started}, verification: {condition: service_started}, evaluation: {condition: service_started}}
   indexing:
     build: {context: ., dockerfile: services/indexing/Dockerfile}
     env_file: [.env]
+    environment: {<<: *db}
     volumes: [workspace-data:/data/veriforge]
+    depends_on: {postgres: {condition: service_healthy}}
   verification:
     build: {context: ., dockerfile: services/verification/Dockerfile}
     image: veriforge-verification:latest
@@ -39,5 +45,7 @@ services:
   evaluation:
     build: {context: ., dockerfile: services/evaluation/Dockerfile}
     env_file: [.env]
+    environment: {<<: *db}
     ports: ["8004:8000"]
+    depends_on: {postgres: {condition: service_healthy}}
 volumes: {postgres-data: {}, workspace-data: {name: veriforge-workspace}}

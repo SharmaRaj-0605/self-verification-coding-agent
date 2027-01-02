@@ -13,13 +13,13 @@
       <a class="active" data-view="agents">✦ Agents</a><a data-view="tasks">▣ Tasks <b id="taskCount">0</b></a><a data-view="prs">⑂ Pull requests</a>
       <a data-view="verification">✓ Verification</a><a data-view="projects">▱ Projects</a><a data-view="runs">◷ Runs</a><a data-view="memory">◈ Memory</a><a data-view="settings">⚙ Settings</a>
     </nav>
-    <section class="side-card"><span>Free Gemini quota</span><div class="meter"><i style="width:72%"></i></div><small>Tracked by requests + tokens</small></section>
+    <section class="side-card"><span>Model</span><small id="modeCard">Checking backend…</small></section>
     <div class="user"><span class="avatar">R</span><div><strong>Raj Sharma</strong><small>Developer</small></div></div>
   </aside>
 
   <main>
     <header><div><span id="projectName">demo-project</span> / <strong id="taskTitle">Fix and verify a Python project</strong></div>
-      <div class="header-actions"><span class="verified">● Verified workflow</span><button id="uploadBtn">Upload ZIP</button><button class="dark" id="githubBtn">GitHub URL</button></div></header>
+      <div class="header-actions"><span class="verified" id="backendState">● Checking backend</span><button id="uploadBtn">Upload ZIP</button><button class="dark" id="githubBtn">GitHub URL</button></div></header>
 
     <section class="workspace">
       <div class="centre">
@@ -27,23 +27,23 @@
         <h1 id="headline">Forge code. Verify everything.</h1>
         <p class="sub" id="subhead">Explore → plan → reproduce → patch → verify → repair → approve.</p>
         <article class="agent-card">
-          <div class="agent-head"><img src="assets/logo.webp"><div><strong>Veriforge Agent</strong><small id="status">Ready</small></div><span class="pill">Cheap + strong router</span></div>
+          <div class="agent-head"><img src="assets/logo.webp"><div><strong>Veriforge Agent</strong><small id="status">Ready</small></div><span class="pill">LangGraph agent</span></div>
           <div id="events" class="events"><div class="event"><i>✓</i><div><strong>Workspace ready</strong><small>Upload a project or use the demo prompt.</small></div></div></div>
-          <div class="diff-head"><span>Patch preview</span><span class="green">+ verified</span></div>
+          <div class="diff-head"><span>Patch diff</span><span id="diffState">No patch yet</span></div>
           <div id="editor"></div>
           <div class="actions"><button id="approve">Approve & apply</button><button id="downloadPatch">Download patch</button><button id="reportBtn">Verification report</button></div>
         </article>
-        <form id="composer"><textarea id="prompt" rows="3" placeholder="Ask Veriforge to fix, explain, test or verify…  Try /fix, /test, /verify, /memory, /benchmark"></textarea>
-          <div><button type="button" class="ghost">＋</button><span class="pill">/fix</span><span class="pill">/verify</span><span class="pill">/benchmark</span><button class="send">Send ↑</button></div></form>
+        <form id="composer"><textarea id="prompt" rows="3" placeholder="Ask Veriforge to fix, test or verify…  Try /fix, /test, /verify, /memory, /runs"></textarea>
+          <div><button type="button" class="ghost">＋</button><button type="button" class="pill slash" data-cmd="/fix ">/fix</button><button type="button" class="pill slash" data-cmd="/verify ">/verify</button><button type="button" class="pill slash" data-cmd="/runs">/runs</button><button class="send">Send ↑</button></div></form>
       </div>
 
       <aside class="right">
         <section class="card verification"><div class="card-title"><span>✓</span><div><strong>Verification</strong><small>Proof before approval</small></div><b class="green" id="verifyState">Ready</b></div>
           <div class="ring"><strong id="score">—</strong><small>Verified</small></div>
-          <ul id="checks"><li>✓ Reproduce issue</li><li>✓ pytest</li><li>✓ Ruff + mypy</li><li>✓ Bandit + Semgrep</li><li>✓ Secret scan</li><li>✓ Test integrity</li></ul>
-          <button class="dark wide" id="createPr">Create PR</button></section>
-        <section class="card"><h3>Activity</h3><div class="timeline" id="timeline"><p><i></i>Plan approved</p><p><i></i>Code explored</p><p><i></i>Verification pending</p></div></section>
-        <section class="card"><h3>Benchmark</h3><p class="metric">SWE-bench Lite</p><small>10-task smoke → fixed 25-task sample</small><div class="meter"><i style="width:40%"></i></div></section>
+          <ul id="checks"><li>No task run yet</li></ul>
+</section>
+        <section class="card"><h3>Activity</h3><div class="timeline" id="timeline"><p><i></i>No activity yet</p></div></section>
+        <section class="card"><h3>Last run</h3><p class="metric" id="lastRun">—</p><small id="lastRunDetail">Run a task to see attempts and outcome</small></section>
       </aside>
     </section>
   </main>

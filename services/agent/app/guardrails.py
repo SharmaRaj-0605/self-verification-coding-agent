@@ -1,8 +1,7 @@
 from pathlib import Path
 from veriforge_shared.security import has_secret, redact, suspicious_instruction
 
-# NeMo Guardrails config lives in guardrails_config/. These deterministic checks always run,
-# including when NeMo is unavailable, because policy code must not depend on an LLM.
+# Deterministic checks: policy code must not depend on an LLM.
 
 
 def check_input(prompt: str) -> tuple[str, list[str]]:

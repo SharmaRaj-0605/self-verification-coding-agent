@@ -65,8 +65,11 @@ def verify(root: Path, full: bool = False, docker: bool = False, before_hashes: 
     if before_hashes is not None:
         after = test_hashes(root)
         changed_tests = [path for path, digest in before_hashes.items() if after.get(path) != digest]
-    secret_found = any(has_secret(p.read_text(errors="ignore")) for p in root.rglob("*.py") if ".git" not in p.parts)
-    failed = [r for r in results if r["status"] == "failed"]
+    suffixes = {".py", ".js", ".ts", ".tsx", ".md", ".txt", ".json", ".toml", ".yaml", ".yml", ".html", ".css", ".sh", ".cfg", ".ini"}
+    secret_found = any(has_secret(p.read_text(errors="ignore")) for p in root.rglob("*")
+                       if p.is_file() and ".git" not in p.parts and (p.suffix in suffixes or p.name == ".env")
+                       and p.stat().st_size < 1_000_000)
+    failed = [r for r in results if r["status"] in {"failed", "blocked"} or (full and r["status"] == "skipped")]
     passed = not failed and not changed_tests and not secret_found
     return {"passed": passed, "checks": results, "changed_tests": changed_tests,
             "secret_found": secret_found, "failure_class": classify("\n".join(r["output"] for r in failed)) if failed else None}

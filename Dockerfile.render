@@ -13,5 +13,5 @@ COPY frontend /app/frontend
 COPY examples /app/examples
 COPY deploy/start.sh /app/start.sh
 RUN chmod +x /app/start.sh && mkdir -p /data/veriforge
-ENV PYTHONPATH=/app/shared FRONTEND_DIR=/app/frontend VERIFORGE_WORKSPACE=/data/veriforge VERIFY_DOCKER=false AGENT_URL=http://127.0.0.1:8001 INDEXING_URL=http://127.0.0.1:8002 VERIFICATION_URL=http://127.0.0.1:8003
+ENV PYTHONPATH=/app/shared FRONTEND_DIR=/app/frontend VERIFORGE_WORKSPACE=/data/veriforge VERIFY_DOCKER=false AGENT_URL=http://127.0.0.1:8001 INDEXING_URL=http://127.0.0.1:8002 VERIFICATION_URL=http://127.0.0.1:8003 EVALUATION_URL=http://127.0.0.1:8004
 CMD ["/app/start.sh"]

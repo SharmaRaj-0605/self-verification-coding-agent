@@ -10,12 +10,12 @@ class ModelRouter:
     def __init__(self):
         self.usage = {"requests": 0, "input_chars": 0, "output_chars": 0}; self.last_error = ""
 
-    def complete(self, prompt: str, strong: bool = True) -> str:
+    def complete(self, prompt: str) -> str:
         prompt = redact(prompt)[0]
         self.usage["requests"] += 1; self.usage["input_chars"] += len(prompt)
         if not settings.llm_api_key:
             return ""  # Mock mode: graph creates a transparent no-op/report patch.
-        payload = {"model": settings.strong_model if strong else settings.cheap_model,
+        payload = {"model": settings.strong_model,
                    "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
         request = urllib.request.Request(f"{settings.llm_base_url.rstrip('/')}/chat/completions",
             data=json.dumps(payload).encode(), headers={"Authorization": f"Bearer {settings.llm_api_key}",

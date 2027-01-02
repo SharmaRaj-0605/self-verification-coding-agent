@@ -4,60 +4,56 @@
 
 **Forge code. Verify everything.**
 
-Veriforge is a self-verifying, multi-file Python coding agent. It explores a project, recalls relevant memory, creates an adaptive plan, reproduces the issue, generates a minimal patch, verifies the patch, repairs failures, and asks for smart approval before applying risky changes.
-
-![Veriforge UI reference](docs/ui-reference.webp)
+Veriforge is a self-verifying, multi-file Python coding agent. A LangGraph workflow explores a project, recalls relevant memory, runs baseline checks, generates a minimal patch, verifies the patch, repairs failures (up to five attempts), and requires explicit confirmation before applying risky changes.
 
 ## Features
 
 - ZIP upload, GitHub URL and local-project ingestion
-- Chat prompt with slash-command-ready workflow: `/fix`, `/explain`, `/test`, `/verify`, `/memory`, `/benchmark`, `/diff`, `/undo`, `/settings`
-- Hybrid code retrieval: ripgrep exact search, Python symbol extraction and deterministic hashed-token semantic fallback
-- Cheap + strong free-tier Gemini model routing with request tracking
+- Chat prompt with slash commands: `/fix`, `/test`, `/verify`, `/memory`, `/runs`
+- Hybrid code retrieval: ripgrep keyword search, Tree-sitter symbol extraction and semantic embeddings (local `minishlab/potion-base-8M`, 256-dim, stored in pgvector)
+- Free-tier Gemini model with request tracking
 - Mock mode when no Gemini key is configured
-- LangGraph-ready agent orchestration and Celery background worker
-- Project, episodic and preference memory with keyword recall and secret rejection
-- NeMo Guardrails configuration plus deterministic Python safety checks
+- LangGraph agent workflow (prepare → attempt → conditional repair loop → finish); tasks dispatched through Celery + Redis to a background worker
+- Persistent project memory (keyword recall; PostgreSQL in Compose, JSON file locally)
+- Deterministic guardrails: secret redaction, prompt-injection flagging, patch size/path/secret checks
 - Docker sandbox verification with no network by default
 - pytest, Ruff, mypy, Bandit, Semgrep, coverage, secret scanning and test-integrity checks
 - Maximum five repair attempts with failure classification
-- Smart approval before applying patches
+- Smart approval: unverified patches cannot be applied; risky patches need explicit confirmation
 - Download patch, download updated project ZIP and generate verification reports
-- SWE-bench Lite evaluation: 10-task smoke sample, fixed 25-task sample, metrics and core ablations
+- Evaluation service records every run (attempts, resolved, failure class) and computes run metrics/ablations
 - Light premium animated UI with Monaco diff editor
-- JWT login endpoints, PostgreSQL/pgvector schemas, Redis/Celery infrastructure and GitHub Actions CI
+- Optional HTTP Basic auth, PostgreSQL/pgvector persistence, Redis broker and GitHub Actions CI
 
 ## Architecture
 
 ```text
-Browser (HTML/CSS/JavaScript + Monaco)
+Browser (HTML/CSS/JavaScript + Monaco diff editor)
                 │
                 ▼
-          FastAPI gateway
-                │
-      ┌─────────┼──────────┬──────────────┐
-      ▼         ▼          ▼              ▼
-    Agent   Indexing  Verification  Evaluation
-      │         │          │              │
-      └──── Celery + Redis events ────────┘
-                │
-       PostgreSQL + pgvector
-                │
-       Local Docker workspace volume
+          FastAPI gateway ──dispatch──▶ Redis ──▶ Celery worker (agent)
+                │                                      │
+                │                          ┌───────────┼────────────┐
+                │                          ▼           ▼            ▼
+                │                       Indexing  Verification  Evaluation
+                │                          │           │            │
+                └──────────────▶ PostgreSQL + pgvector ◀───────────┘
+                                           │
+                                  Docker workspace volume
 ```
 
 ### Services
 
 | Service | Responsibility |
 |---|---|
-| `api` | Gateway, auth, projects, tasks, SSE events, approvals, downloads, frontend |
-| `agent` | LangGraph-ready workflow, model routing, guardrails, memory, patch generation |
+| `api` | Gateway, optional Basic auth, projects, tasks (Celery dispatch), SSE events, approvals, downloads, frontend |
+| `agent` | LangGraph workflow, guardrails, memory, patch generation |
 | `worker` | Celery background task execution |
-| `indexing` | Project indexing, symbols, embeddings, exact and hybrid search |
+| `indexing` | Tree-sitter symbols, semantic embeddings, pgvector chunk store, hybrid search |
 | `verification` | Allowlisted checks, Docker sandbox runner, secret/test-integrity checks |
-| `evaluation` | SWE-bench Lite sample, metrics and ablations |
-| `postgres` | PostgreSQL with pgvector and schema-per-service tables |
-| `redis` | Celery broker, cache and event transport |
+| `evaluation` | Records run outcomes; run metrics and ablations |
+| `postgres` | PostgreSQL + pgvector: projects, tasks, memories, code chunks, run records |
+| `redis` | Celery broker |
 
 ## Repository structure
 
@@ -75,7 +71,6 @@ Browser (HTML/CSS/JavaScript + Monaco)
 ├── examples/demo_project/    # Small Python demo
 ├── tests/                    # Dependency-light unit tests
 ├── docker-compose.yml
-├── SPEC.md
 └── README.md
 ```
 
@@ -100,11 +95,12 @@ Open:
 - API docs: <http://localhost:8000/docs>
 - Evaluation service: <http://localhost:8004/docs>
 
-Without a Gemini key, Veriforge runs in transparent mock mode. It still exercises ingestion, retrieval, planning, patch creation, verification, approval and reporting, but model-generated code fixes require a key.
+Without a Gemini key, Veriforge runs in transparent mock mode. It still exercises ingestion, retrieval, patch creation (a report patch), verification, approval and reporting, but model-generated code fixes require a key. If Redis is unreachable, the gateway falls back to calling the agent synchronously and records that in the task events; without `DATABASE_URL`, state is kept in a JSON file instead of PostgreSQL.
 
 ### Run tests without Docker
 
 ```bash
+pip install -r services/agent/requirements.txt -r services/api/requirements.txt -r services/indexing/requirements.txt -r services/evaluation/requirements.txt httpx
 python3 -m unittest discover -s tests -v
 python3 -m compileall shared services tests
 ```
@@ -115,34 +111,34 @@ Copy `.env.example` to `.env`:
 
 ```env
 GEMINI_API_KEY=
-LLM_CHEAP_MODEL=gemini-3.5-flash-lite
 LLM_STRONG_MODEL=gemini-3.8-flash
 LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
-DATABASE_URL=postgresql+psycopg://veriforge:veriforge@postgres:5432/veriforge
+DATABASE_URL=
 REDIS_URL=redis://redis:6379/0
-JWT_SECRET=change-me
-LANGSMITH_API_KEY=
+VERIFY_DOCKER=true
 MAX_REPAIR_ATTEMPTS=5
 MAX_PROJECT_MB=100
 SANDBOX_IMAGE=veriforge-verification:latest
+WORKSPACE_VOLUME=veriforge-workspace
+VERIFORGE_USERNAME=
+VERIFORGE_PASSWORD=
 ```
 
-Defaults use Gemini free-tier models: Flash-Lite for cheap tasks and Flash for strong coding/repair tasks. Free-tier limits are per project and can change; check Google AI Studio before large benchmark runs. The provider is OpenAI-compatible, so `LLM_BASE_URL`, `LLM_API_KEY` and model names can be changed for Groq, OpenRouter or OpenAI.
+The default model is Gemini Flash on the free tier; limits are per project and can change. The provider is OpenAI-compatible, so `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_STRONG_MODEL` can be changed for Groq, OpenRouter or OpenAI. Docker Compose sets `DATABASE_URL` and `REDIS_URL` for the services itself; the empty `DATABASE_URL` above is for running without Compose (JSON store).
 
 ## Main API
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `GET` | `/api/health` | Gateway health and mock-mode status |
-| `POST` | `/api/auth/login` | Create access and refresh JWTs |
 | `GET` | `/api/projects` | List projects |
 | `POST` | `/api/projects` | Add GitHub or local project |
 | `POST` | `/api/projects/upload` | Upload ZIP project |
 | `DELETE` | `/api/projects/{id}` | Hard-delete project and memory |
-| `POST` | `/api/tasks` | Create and run an agent task |
+| `POST` | `/api/tasks` | Create a task and dispatch it to the Celery worker |
 | `GET` | `/api/tasks/{id}` | Task, events, patch and verification |
 | `GET` | `/api/tasks/{id}/events` | Server-Sent Events stream |
-| `POST` | `/api/tasks/{id}/approve` | Apply approved patch |
+| `POST` | `/api/tasks/{id}/approve` | Apply a verified patch (`{"confirm": true}` required if risky) |
 | `GET` | `/api/tasks/{id}/patch` | Download `.patch` |
 | `GET` | `/api/tasks/{id}/report` | Verification report |
 | `GET` | `/api/projects/{id}/download` | Download project ZIP |
@@ -152,19 +148,17 @@ Defaults use Gemini free-tier models: Flash-Lite for cheap tasks and Flash for s
 ## Agent workflow
 
 ```text
-Understand task
+LangGraph: prepare
 → redact secrets and check prompt injection
-→ recall project/session/episodic memory
-→ hybrid codebase retrieval
-→ adaptive plan
-→ baseline/reproduction checks
-→ minimal patch
-→ guardrail and patch-size checks
-→ full verification
-→ repair up to five attempts
-→ smart approval
+→ recall project memory
+→ hybrid codebase retrieval (ripgrep + Tree-sitter + pgvector embeddings)
+→ baseline checks
+LangGraph: attempt (loops while verification fails, max five attempts)
+→ minimal patch → guardrail checks → git apply --check → full verification
+LangGraph: finish
+→ smart approval (risky patches need confirmation)
 → apply / download / report
-→ save outcome to episodic memory
+→ save outcome to memory and evaluation service
 ```
 
 ## Security model
@@ -177,5 +171,32 @@ Understand task
 - Verification runs each allowlisted check in a separate sandbox container with no network, CPU/memory/process limits, a read-only root filesystem, dropped Linux capabilities and only the task workspace mounted. The Docker socket is available only to the verification service, never to the sandbox container.
 - Test files are hashed so the agent cannot silently weaken tests.
 - Risky actions require approval.
-- Raw logs/traces should expire after 30 days; projects and memory remain until user deletion.
+- Projects, tasks and memory remain until user deletion.
 
+## Evaluation
+
+After every task, the agent posts the outcome (attempts, resolved or not, failure class,
+model requests) to the evaluation service, which stores it in PostgreSQL
+(`evaluation.runs`) or a JSONL file locally. `GET /runs` on the evaluation service
+(port 8004) lists recorded runs; `POST /metrics` and `POST /ablations` compute
+resolved rate, first-attempt and repair-success rates, average attempts, regressions,
+requests per solved task and failure-class counts from run records you supply.
+
+## Development notes
+
+- Code is intentionally concise: standard library first, dependencies only where they remove real complexity.
+- Python is supported deeply first; JavaScript/TypeScript support is a later phase.
+- GitHub pull-request creation requires GitHub OAuth/token integration and is intentionally not faked.
+- Mutation testing, cloud deployment and local-model comparison are later phases.
+- In Docker Compose, projects/tasks/memories/code chunks/run records persist in PostgreSQL + pgvector. Without `DATABASE_URL` (local demo), a JSON file store is used instead and retrieval scores embeddings in memory.
+
+## Roadmap
+
+1. Add GitHub OAuth and pull-request creation.
+2. Add JavaScript/TypeScript language support.
+3. Compare free Gemini models with a local RTX 3050 model.
+4. Deploy the microservices to cloud infrastructure.
+
+## Licence
+
+Add a licence before public release.
