@@ -23,7 +23,7 @@ Veriforge is a self-verifying, multi-file Python coding agent. A LangGraph workf
 - Download patch, download updated project ZIP and generate verification reports
 - Evaluation service records every run (attempts, resolved, failure class) and computes run metrics/ablations
 - Light premium animated UI with Monaco diff editor
-- Optional HTTP Basic auth, PostgreSQL/pgvector persistence, Redis broker and GitHub Actions CI
+- Optional HTTP Basic auth, PostgreSQL/pgvector persistence and Redis broker
 
 ## Architecture
 
